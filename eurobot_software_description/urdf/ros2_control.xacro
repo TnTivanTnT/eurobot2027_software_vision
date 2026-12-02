@@ -51,6 +51,14 @@
             <state_interface name="velocity"/>
         </joint>
 
+        <!-- Motor de giro cabezal -->
+        <joint name="motor_head_joint">
+            <command_interface name="position"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+
+
     <!-- PERFIL SIMULACIÓN: ROS 2 calcula el esfuerzo -->
     <xacro:if value="$(arg use_sim)">
         <joint name="elevator_joint">

@@ -48,8 +48,8 @@ camera:
 
 actuator:
   # Posición del actuador respecto a base_link
-  offset_x: 0.33            
-  offset_y: 0.2              
+  offset_x: 0.28           
+  offset_y: 0.0            
   offset_z: 0.0             
   
   # Torre

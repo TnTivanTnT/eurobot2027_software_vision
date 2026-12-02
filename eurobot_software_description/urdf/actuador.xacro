@@ -22,11 +22,11 @@
     <xacro:property name="elev_mass" value="${act['elevator_mass']}" />
     <xacro:property name="elev_min_z" value="${act['elevator_min_z']}" />
     <xacro:property name="elev_max_z" value="${act['elevator_max_z']}" />
-  
+   
     <xacro:property name="motor_offset_y" value="${act['motor_offset_y']}" />
     <xacro:property name="motor_radius" value="${act['motor_radius']}" />
     <xacro:property name="motor_mass" value="${act['motor_mass']}" />
-  
+   
     <xacro:property name="suct_mass" value="${act['suction_mass']}" />
     <xacro:property name="suct_offset_x" value="${act['suction_offset_x']}" />
     <xacro:property name="suct_r" value="${act['suction_radius']}" />
@@ -50,7 +50,7 @@
     <joint name="tower_joint" type="fixed">
         <parent link="base_link"/>
         <child link="tower_link"/>
-        <origin xyz="${act_offset_x} ${act_offset_y} ${act_offset_z}" rpy="0 0 0"/>
+        <origin xyz="${act_offset_x} ${-(tower_w/2 + motor_radius)} ${act_offset_z}" rpy="0 0 0"/>
     </joint>
 
     <link name="tower_link">
@@ -73,16 +73,25 @@
             <origin xyz="0 0 ${tower_h/2}" rpy="0 0 0"/>
         </xacro:inertial_box>
     </link>
-    
+
     <!-- ########################################################## -->
-    <!-- ################ MOTOR GIRO CABEZAL  ##################### -->
+    <!-- ########### CARRO DEL ASCENSOR (ARTICULACIÓN Z) ########## -->
     <!-- ########################################################## -->
-    
-    <joint name="motor_head_joint" type="continuous">
-        <parent link="motor_head_link"/>
-        <child link="elevator_carriage_link"/>
-        <origin xyz="0 0 0" rpy="0 ${pi/2} 0"/>
+
+    <joint name="elevator_joint" type="prismatic">
+        <parent link="tower_link"/>
+        <child link="motor_head_link"/>
+        <origin xyz="0 ${tower_w + motor_offset_y} ${carriage_z}" rpy="0 ${-pi/2} 0"/>
+        <axis xyz="1 0 0"/>
+        <limit lower="${elev_min_z}" upper="${elev_max_z}" effort="500.0" velocity="0.5"/>
+        <!-- Añadir amortiguación y fricción explícitas para el solver de Gazebo -->
+        <dynamics damping="0.5" friction="0.0"/>
     </joint>
+
+    <!-- Forzar a Gazebo a mantener la física de la articulación -->
+    <gazebo reference="elevator_joint">
+        <implicitSpringDamper>true</implicitSpringDamper>
+    </gazebo>
 
     <link name="motor_head_link">
         <visual>
@@ -106,24 +115,12 @@
         </xacro:inertial_cylinder>
     </link>
 
-    <!-- ########################################################## -->
-    <!-- ########### CARRO DEL ASCENSOR (ARTICULACIÓN Z) ########## -->
-    <!-- ########################################################## -->
-
-    <joint name="elevator_joint" type="prismatic">
-        <parent link="tower_link"/>
-        <child link="motor_head_link"/>
-        <origin xyz="0 ${tower_w + motor_offset_y} ${carriage_z}" rpy="0 ${-pi/2} 0"/>
+    <joint name="motor_head_joint" type="continuous">
+        <parent link="motor_head_link"/>
+        <child link="elevator_carriage_link"/>
+        <origin xyz="0 0 0" rpy="0 ${pi/2} 0"/>
         <axis xyz="1 0 0"/>
-        <limit lower="${elev_min_z}" upper="${elev_max_z}" effort="500.0" velocity="0.5"/>
-        <!-- Añadir amortiguación y fricción explícitas para el solver de Gazebo -->
-        <dynamics damping="0.5" friction="0.0"/>
     </joint>
-
-    <!-- Forzar a Gazebo a mantener la física de la articulación -->
-    <gazebo reference="elevator_joint">
-        <implicitSpringDamper>true</implicitSpringDamper>
-    </gazebo>
 
     <link name="elevator_carriage_link">
         <visual>

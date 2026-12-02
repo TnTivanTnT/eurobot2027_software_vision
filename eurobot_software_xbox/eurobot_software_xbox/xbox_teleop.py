@@ -4,6 +4,7 @@ from sensor_msgs.msg import Joy, JointState
 from geometry_msgs.msg import Twist
 from builtin_interfaces.msg import Duration, Time
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+from std_msgs.msg import Header
 
 
 class XboxTeleopNode(Node):
@@ -45,6 +46,12 @@ class XboxTeleopNode(Node):
         self.declare_parameter('actuator_deadzone', 0.5)
         self.declare_parameter('actuator_rate', 20.0)
 
+        # Motor giratorio (motor_head_joint)
+        self.declare_parameter('rot_axis', 6)
+        self.declare_parameter('rot_velocity', 1.0)
+        self.declare_parameter('rot_deadzone', 0.5)
+        self.declare_parameter('rot_rate', 20.0)
+
         # Movimiento del robot
         self.require_enable_button = self.get_parameter(
             'require_enable_button').get_parameter_value().bool_value
@@ -72,6 +79,16 @@ class XboxTeleopNode(Node):
             'actuator_deadzone').get_parameter_value().double_value
         self.actuator_rate = self.get_parameter(
             'actuator_rate').get_parameter_value().double_value
+
+        # Motor giratorio
+        self.rot_axis = self.get_parameter(
+            'rot_axis').get_parameter_value().integer_value
+        self.rot_velocity = self.get_parameter(
+            'rot_velocity').get_parameter_value().double_value
+        self.rot_deadzone = self.get_parameter(
+            'rot_deadzone').get_parameter_value().double_value
+        self.rot_rate = self.get_parameter(
+            'rot_rate').get_parameter_value().double_value
 
         # #############################################################
         # ################ Publicadores / suscriptores ################
@@ -103,11 +120,30 @@ class XboxTeleopNode(Node):
         point.positions = [0.0]
         self.trajectory_msg.points = [point]
 
+        # Motor giratorio: trayectoria de posición para motor_rot_cont
+        self.rot_pub = self.create_publisher(
+            JointTrajectory,
+            '/motor_rot_cont/joint_trajectory',
+            10
+        )
+        self.rot_trajectory_msg = JointTrajectory()
+        self.rot_trajectory_msg.joint_names = ['motor_head_joint']
+        rot_point = JointTrajectoryPoint()
+        rot_point.time_from_start = Duration(sec=0, nanosec=100_000_000)
+        rot_point.positions = [0.0]
+        self.rot_trajectory_msg.points = [rot_point]
+
         # Estado del actuador
         self.actuator_input = 0.0
         self.elevator_target = 0.0
         self.elevator_initialized = False
         self.last_published_target = None
+
+        # Estado del motor giratorio
+        self.rot_input = 0.0
+        self.rot_target = 0.0
+        self.rot_initialized = False
+        self.last_published_rot_target = None
 
         self.joint_state_sub = self.create_subscription(
             JointState,
@@ -118,6 +154,10 @@ class XboxTeleopNode(Node):
         self.actuator_timer = self.create_timer(
             1.0 / self.actuator_rate,
             self.actuator_timer_callback
+        )
+        self.rot_timer = self.create_timer(
+            1.0 / self.rot_rate,
+            self.rot_timer_callback
         )
 
         self.get_logger().info(
@@ -135,6 +175,12 @@ class XboxTeleopNode(Node):
             self.actuator_input = msg.axes[self.actuator_axis]
         else:
             self.actuator_input = 0.0
+
+        # Leer eje del motor giratorio (flecha izquierda/derecha)
+        if self.rot_axis < len(msg.axes):
+            self.rot_input = msg.axes[self.rot_axis]
+        else:
+            self.rot_input = 0.0
 
         # Si se requiere botón de habilitación y no está presionado, no mover el robot
         if self.require_enable_button:
@@ -194,6 +240,24 @@ class XboxTeleopNode(Node):
             self.trajectory_msg.points[0].positions = [self.elevator_target]
             self.actuator_pub.publish(self.trajectory_msg)
             self.last_published_target = self.elevator_target
+
+    def rot_timer_callback(self):
+        """Integra la flecha izquierda/derecha y publica el objetivo del motor giratorio."""
+        if not self.rot_initialized:
+            self.rot_target = 0.0
+            self.rot_initialized = True
+
+        dt = 1.0 / self.rot_rate
+
+        if abs(self.rot_input) >= self.rot_deadzone:
+            self.rot_target += self.rot_input * self.rot_velocity * dt
+
+        if (self.last_published_rot_target is None or
+                abs(self.rot_target - self.last_published_rot_target) > 1e-6):
+            self.rot_trajectory_msg.header.stamp = Time(sec=0, nanosec=0)
+            self.rot_trajectory_msg.points[0].positions = [self.rot_target]
+            self.rot_pub.publish(self.rot_trajectory_msg)
+            self.last_published_rot_target = self.rot_target
 
 
 def main(args=None):

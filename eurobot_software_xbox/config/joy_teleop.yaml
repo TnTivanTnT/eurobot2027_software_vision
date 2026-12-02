@@ -19,3 +19,9 @@ xbox_teleop_node:
     actuator_max: 0.38        # límite superior (m)
     actuator_deadzone: 0.5    # umbral para considerar la flecha pulsada
     actuator_rate: 20.0       # Hz de publicación de la trayectoria
+
+    # Control del motor giratorio (motor_head_joint) con flechas izquierda/derecha
+    rot_axis: 6               # eje D-pad horizontal: izquierda (-1) / derecha (+1)
+    rot_velocity: 1.0         # rad/s de velocidad de rotación del objetivo
+    rot_deadzone: 0.5         # umbral para considerar la flecha pulsada
+    rot_rate: 20.0            # Hz de publicación de la trayectoria de rotación
