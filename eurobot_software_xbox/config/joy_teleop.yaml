@@ -25,3 +25,7 @@ xbox_teleop_node:
     rot_velocity: 1.0         # rad/s de velocidad de rotación del objetivo
     rot_deadzone: 0.5         # umbral para considerar la flecha pulsada
     rot_rate: 20.0            # Hz de publicación de la trayectoria de rotación
+
+    # Control de la ventosa (botón A)
+    suction_button: 0         # botón A: índice 0
+    suction_deadzone: 0.5     # umbral para considerar el botón pulsado

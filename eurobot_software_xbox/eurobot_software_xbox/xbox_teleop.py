@@ -4,7 +4,7 @@ from sensor_msgs.msg import Joy, JointState
 from geometry_msgs.msg import Twist
 from builtin_interfaces.msg import Duration, Time
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
-from std_msgs.msg import Header
+from std_msgs.msg import Header, Bool
 
 
 class XboxTeleopNode(Node):
@@ -52,6 +52,10 @@ class XboxTeleopNode(Node):
         self.declare_parameter('rot_deadzone', 0.5)
         self.declare_parameter('rot_rate', 20.0)
 
+        # Ventosa (botón A)
+        self.declare_parameter('suction_button', 0)
+        self.declare_parameter('suction_deadzone', 0.5)
+
         # Movimiento del robot
         self.require_enable_button = self.get_parameter(
             'require_enable_button').get_parameter_value().bool_value
@@ -89,6 +93,12 @@ class XboxTeleopNode(Node):
             'rot_deadzone').get_parameter_value().double_value
         self.rot_rate = self.get_parameter(
             'rot_rate').get_parameter_value().double_value
+
+        # Ventosa (botón A)
+        self.suction_button = self.get_parameter(
+            'suction_button').get_parameter_value().integer_value
+        self.suction_deadzone = self.get_parameter(
+            'suction_deadzone').get_parameter_value().double_value
 
         # #############################################################
         # ################ Publicadores / suscriptores ################
@@ -133,6 +143,19 @@ class XboxTeleopNode(Node):
         rot_point.positions = [0.0]
         self.rot_trajectory_msg.points = [rot_point]
 
+        # Ventosa: comando de activación para suction_controller
+        self.suction_pub = self.create_publisher(
+            Bool,
+            '/suction_cmd',
+            10
+        )
+        self.suction_state = False
+        self.suction_state_pub = self.create_publisher(
+            Bool,
+            '/suction_state',
+            10
+        )
+
         # Estado del actuador
         self.actuator_input = 0.0
         self.elevator_target = 0.0
@@ -144,6 +167,10 @@ class XboxTeleopNode(Node):
         self.rot_target = 0.0
         self.rot_initialized = False
         self.last_published_rot_target = None
+
+        # Estado de la ventosa
+        self.suction_input = 0.0
+        self.suction_prev = 0.0
 
         self.joint_state_sub = self.create_subscription(
             JointState,
@@ -158,6 +185,10 @@ class XboxTeleopNode(Node):
         self.rot_timer = self.create_timer(
             1.0 / self.rot_rate,
             self.rot_timer_callback
+        )
+        self.suction_timer = self.create_timer(
+            1.0 / self.rot_rate,
+            self.suction_timer_callback
         )
 
         self.get_logger().info(
@@ -181,6 +212,12 @@ class XboxTeleopNode(Node):
             self.rot_input = msg.axes[self.rot_axis]
         else:
             self.rot_input = 0.0
+
+        # Leer botón de la ventosa (botón A)
+        if self.suction_button < len(msg.buttons):
+            self.suction_input = float(msg.buttons[self.suction_button])
+        else:
+            self.suction_input = 0.0
 
         # Si se requiere botón de habilitación y no está presionado, no mover el robot
         if self.require_enable_button:
@@ -258,6 +295,30 @@ class XboxTeleopNode(Node):
             self.rot_trajectory_msg.points[0].positions = [self.rot_target]
             self.rot_pub.publish(self.rot_trajectory_msg)
             self.last_published_rot_target = self.rot_target
+
+    def suction_timer_callback(self):
+        """Detecta flanco del botón A y publica el comando de la ventosa."""
+        # Detectar flanco de subida (pulsar A) y bajada (soltar A)
+        rising = self.suction_input >= self.suction_deadzone and self.suction_prev < self.suction_deadzone
+        falling = self.suction_input < self.suction_deadzone and self.suction_prev >= self.suction_deadzone
+
+        if rising:
+            self.suction_state = True
+            self.get_logger().info("Ventosa ACTIVADA (botón A pulsado)")
+        elif falling:
+            self.suction_state = False
+            self.get_logger().info("Ventosa DESACTIVADA (botón A soltado)")
+
+        # Publicar comando y estado si ha cambiado
+        cmd_msg = Bool()
+        cmd_msg.data = self.suction_state
+        self.suction_pub.publish(cmd_msg)
+
+        state_msg = Bool()
+        state_msg.data = self.suction_state
+        self.suction_state_pub.publish(state_msg)
+
+        self.suction_prev = self.suction_input
 
 
 def main(args=None):

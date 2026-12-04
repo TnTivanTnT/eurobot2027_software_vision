@@ -21,7 +21,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'xbox_teleop_node = eurobot_software_xbox.xbox_teleop:main'
+            'xbox_teleop_node = eurobot_software_xbox.xbox_teleop:main',
+            'suction_controller = eurobot_software_xbox.suction_controller:main'
         ],
     },
 )

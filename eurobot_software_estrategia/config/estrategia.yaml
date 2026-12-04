@@ -1,0 +1,13 @@
+estrategia_node:
+  ros__parameters:
+    use_sim_time: true
+    control_rate: 20.0
+    linear_speed: 0.20
+    angular_speed: 0.80
+    stop_distance: 0.45
+    front_angle: 0.35
+    auto_start: false
+    elevator_min: 0.0
+    elevator_max: 0.38
+    head_min: -1.5708
+    head_max: 1.5708
