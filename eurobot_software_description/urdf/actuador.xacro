@@ -158,14 +158,6 @@
         <origin xyz="${(tower_w/2) + carriage_x + (suct_length/2) + 0.001} 0 0" rpy="0 ${pi/2} 0"/>
     </joint>
 
-    <!-- Evita que Gazebo fusione (fixed joint lumping) suction_cup_link dentro
-         de elevator_carriage_link al convertir el URDF a SDF. Sin esto el link
-         de la ventosa no existe como entidad y el plugin no puede crear el
-         joint detachable con la caja. La referencia es el nombre del JOINT. -->
-    <gazebo reference="suction_head_joint">
-        <preserveFixedJoint>true</preserveFixedJoint>
-    </gazebo>
-
     <link name="suction_cup_link">
         <visual>
             <!-- Origen local en 0 0 0 para no duplicar la transformación del joint -->
